@@ -1168,7 +1168,7 @@ export function initPhysicsCore(canvasEl, options = {}) {
 
   window.addEventListener("pointermove", handlePointerMove, { passive: true });
   window.addEventListener("pointerleave", handlePointerLeave, { passive: true });
-  window.addEventListener("koko:themechange", handleThemeChange);
+  window.addEventListener("site:themechange", handleThemeChange);
   document.addEventListener("visibilitychange", handleVisibilityChange);
   canvasEl.addEventListener("webglcontextlost", handleContextLost);
   canvasEl.addEventListener("webglcontextrestored", handleContextRestored);
@@ -1275,7 +1275,7 @@ export function initPhysicsCore(canvasEl, options = {}) {
 
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerleave", handlePointerLeave);
-      window.removeEventListener("koko:themechange", handleThemeChange);
+      window.removeEventListener("site:themechange", handleThemeChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       canvasEl.removeEventListener("webglcontextlost", handleContextLost);
       canvasEl.removeEventListener("webglcontextrestored", handleContextRestored);

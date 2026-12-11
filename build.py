@@ -34,7 +34,7 @@ GITHUB_ALERTS = {
 THEME_INIT_SCRIPT = """<script>
 (function () {
   try {
-    var t = localStorage.getItem("kokoos-theme");
+    var t = localStorage.getItem("site-theme");
     document.documentElement.dataset.theme = t === "blueprint" ? "blueprint" : "obsidian";
   } catch (e) {
     document.documentElement.dataset.theme = "obsidian";
@@ -1199,6 +1199,67 @@ python3 web/build.py</code></pre>
 """
 
 
+def render_docs_fallback_html(base_url: str) -> str:
+    """Generate a themed fallback page when parent documentation sources are absent."""
+    root_rel = "../"
+    canonical_tag = (
+        f'\n<link rel="canonical" href="{html.escape(base_url.rstrip("/") + "/docs/", quote=True)}">'
+        if base_url
+        else ""
+    )
+    header_html = render_hud_header(root_rel, active_nav="docs", include_search=True)
+    footer_html = render_site_footer(root_rel)
+    modal_html = render_search_modal()
+
+    return f"""<!DOCTYPE html>
+<html lang="en" data-theme="obsidian" data-docs-root="./">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documentation — KokoOS</title>
+<meta name="description" content="Instructions for building KokoOS documentation from the parent repository.">{canonical_tag}
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+{THEME_INIT_SCRIPT}
+{GOOGLE_FONTS_HTML}
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/docs.css">
+</head>
+<body class="docs-body">
+{header_html}
+
+<main class="container api-fallback">
+  <div class="api-fallback__card">
+    <div class="hud-badge"><span class="hud-badge__dot" aria-hidden="true"></span>Standalone Web Build</div>
+    <h1 class="doc-title">Parent Documentation Not Attached</h1>
+    <p class="api-fallback__lead">
+      Markdown documentation lives in the parent KokoOS repository (<code class="code-inline">docs/</code> and
+      <code class="code-inline">kernel/docs/</code>). Build from the parent root or pass <code class="code-inline">--repo-root</code>.
+    </p>
+    <div class="code-block" data-lang="sh">
+      <div class="code-block__header">
+        <span class="code-block__lang">SH</span>
+        <button class="code-block__copy" type="button" data-copy-code aria-label="Copy shell commands">Copy</button>
+      </div>
+      <pre class="code-block__pre"><code class="language-sh">git clone --recursive {REPO_URL}.git
+cd KokoOS
+make web</code></pre>
+    </div>
+    <div class="api-fallback__actions">
+      <a class="pill-btn pill-btn--primary" href="../">Back to Landing</a>
+      <a class="pill-btn pill-btn--ghost" href="{REPO_URL}/tree/master/docs" target="_blank" rel="noopener">Browse Docs on GitHub</a>
+    </div>
+  </div>
+</main>
+
+{footer_html}
+{modal_html}
+<script type="module" src="../js/docs-app.js"></script>
+</body>
+</html>
+"""
+
+
 def copy_static_web_assets(web_dir: Path, out_dir: Path) -> None:
     """Copy static site HTML, CSS, JS, and SVG assets from ``web/`` to ``out_dir``."""
     for folder in ("css", "js", "assets"):
@@ -1206,63 +1267,86 @@ def copy_static_web_assets(web_dir: Path, out_dir: Path) -> None:
         if src_folder.is_dir():
             shutil.copytree(src_folder, out_dir / folder, dirs_exist_ok=True)
 
-    for item in web_dir.iterdir():
-        if not item.is_file():
-            continue
-        if item.name in ("build.py",) or item.suffix == ".pyc":
-            continue
-        shutil.copy2(item, out_dir / item.name)
+    # Allowlist root files so submodule metadata (.git, .gitignore, README.md) never leaks into dist/.
+    allowed_root_files = {"index.html"}
+    for name in allowed_root_files:
+        src = web_dir / name
+        if src.is_file():
+            shutil.copy2(src, out_dir / name)
 
 
-def build_site(repo_root: Path, out_dir: Path, base_url: str) -> None:
+def _detect_repo_root(web_dir: Path) -> Path | None:
+    """Return parent KokoOS repo root when invoked inside a parent checkout, else None."""
+    parent = web_dir.parent
+    if (parent / "Makefile").is_file() and (parent / "docs").is_dir():
+        return parent
+    return None
+
+
+def build_site(
+    web_dir: Path,
+    out_dir: Path,
+    base_url: str,
+    repo_root: Path | None = None,
+    doxygen_dir: Path | None = None,
+) -> None:
     """Compile the full KokoOS static site, docs, search index, and API bundle."""
-    web_dir = repo_root / "web"
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     copy_static_web_assets(web_dir, out_dir)
 
-    specs, asset_routes = build_doc_manifest(repo_root)
-    doc_routes = {sp.src_rel: sp.out_dir_rel for sp in specs}
+    compiled_pages: list[CompiledPage] = []
+    search_entries: list[dict[str, object]] = []
 
-    # Copy non-Markdown documentation assets (e.g. kernel/docs/name.svg)
-    for src_rel, out_rel in asset_routes.items():
-        dst = out_dir / out_rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(repo_root / src_rel, dst)
+    if repo_root is not None and (repo_root / "docs").is_dir():
+        specs, asset_routes = build_doc_manifest(repo_root)
+        doc_routes = {sp.src_rel: sp.out_dir_rel for sp in specs}
 
-    compiled_pages = [compile_markdown_doc(repo_root, sp, doc_routes, asset_routes) for sp in specs]
+        # Copy non-Markdown documentation assets (e.g. kernel/docs/name.svg)
+        for src_rel, out_rel in asset_routes.items():
+            dst = out_dir / out_rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(repo_root / src_rel, dst)
 
-    search_entries = []
-    for idx, page in enumerate(compiled_pages):
-        html_out = render_doc_html(page, compiled_pages, idx, base_url)
-        target_html = out_dir / page.spec.out_dir_rel / "index.html"
-        target_html.parent.mkdir(parents=True, exist_ok=True)
-        target_html.write_text(html_out, encoding="utf-8")
+        compiled_pages = [compile_markdown_doc(repo_root, sp, doc_routes, asset_routes) for sp in specs]
 
-        url_rel = rel_url("docs", page.spec.out_dir_rel, is_dir=True)
-        search_entries.append(
-            {
-                "title": page.title,
-                "navTitle": page.spec.nav_title,
-                "section": page.spec.section,
-                "url": url_rel,
-                "headings": [{"id": h.id, "text": h.text, "level": h.level} for h in page.headings],
-                "excerpt": page.excerpt,
-                "text": page.plain_text,
-            }
-        )
+        for idx, page in enumerate(compiled_pages):
+            html_out = render_doc_html(page, compiled_pages, idx, base_url)
+            target_html = out_dir / page.spec.out_dir_rel / "index.html"
+            target_html.parent.mkdir(parents=True, exist_ok=True)
+            target_html.write_text(html_out, encoding="utf-8")
+
+            url_rel = rel_url("docs", page.spec.out_dir_rel, is_dir=True)
+            search_entries.append(
+                {
+                    "title": page.title,
+                    "navTitle": page.spec.nav_title,
+                    "section": page.spec.section,
+                    "url": url_rel,
+                    "headings": [{"id": h.id, "text": h.text, "level": h.level} for h in page.headings],
+                    "excerpt": page.excerpt,
+                    "text": page.plain_text,
+                }
+            )
+
+    if not compiled_pages:
+        docs_index = out_dir / "docs" / "index.html"
+        docs_index.parent.mkdir(parents=True, exist_ok=True)
+        docs_index.write_text(render_docs_fallback_html(base_url), encoding="utf-8")
 
     search_path = out_dir / "docs" / "search-index.json"
     search_path.parent.mkdir(parents=True, exist_ok=True)
     search_path.write_text(json.dumps(search_entries, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     # Doxygen API bundle or themed fallback
-    doxygen_dir = repo_root / "build" / "docs" / "html"
+    resolved_doxygen = doxygen_dir
+    if resolved_doxygen is None and repo_root is not None:
+        resolved_doxygen = repo_root / "build" / "docs" / "html"
     api_out = out_dir / "api"
-    if doxygen_dir.is_dir() and (doxygen_dir / "index.html").is_file():
-        shutil.copytree(doxygen_dir, api_out, dirs_exist_ok=True)
+    if resolved_doxygen is not None and resolved_doxygen.is_dir() and (resolved_doxygen / "index.html").is_file():
+        shutil.copytree(resolved_doxygen, api_out, dirs_exist_ok=True)
     else:
         api_out.mkdir(parents=True, exist_ok=True)
         (api_out / "index.html").write_text(render_api_fallback_html(base_url), encoding="utf-8")
@@ -1272,16 +1356,28 @@ def build_site(repo_root: Path, out_dir: Path, base_url: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compile KokoOS static website and Markdown documentation.")
-    parser.add_argument("--out", default="web/dist", help="Output directory (default: web/dist)")
+    parser.add_argument("--out", default=None, help="Output directory (default: <web_dir>/dist)")
     parser.add_argument("--base-url", default="", help="Optional site base URL prefix for canonical metadata (e.g. /KokoOS)")
+    parser.add_argument("--repo-root", default=None, help="Parent KokoOS repo root (auto-detected when omitted; pass '' for standalone)")
+    parser.add_argument("--doxygen-dir", default=None, help="Optional Doxygen HTML output directory (default: <repo-root>/build/docs/html)")
     args = parser.parse_args(argv)
 
-    repo_root = Path(__file__).resolve().parent.parent
-    out_dir = Path(args.out)
-    if not out_dir.is_absolute():
-        out_dir = (repo_root / out_dir).resolve()
+    web_dir = Path(__file__).resolve().parent
+    if args.repo_root is None:
+        repo_root = _detect_repo_root(web_dir)
+    elif args.repo_root.strip() == "":
+        repo_root = None
+    else:
+        candidate = Path(args.repo_root).resolve()
+        repo_root = candidate if candidate.is_dir() else None
 
-    build_site(repo_root, out_dir, args.base_url)
+    out_dir = Path(args.out) if args.out else (web_dir / "dist")
+    if not out_dir.is_absolute():
+        out_dir = (Path.cwd() / out_dir).resolve()
+
+    doxygen_dir = Path(args.doxygen_dir).resolve() if args.doxygen_dir else None
+
+    build_site(web_dir, out_dir, args.base_url, repo_root=repo_root, doxygen_dir=doxygen_dir)
     return 0
 
 

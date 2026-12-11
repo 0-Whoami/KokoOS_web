@@ -2,13 +2,13 @@
  * @file web/js/theme.js
  * @brief Zero-flash persisted theme manager for Obsidian (dark) and Blueprint (light).
  *
- * Persists user preference under `localStorage["kokoos-theme"]`, applies
- * `document.documentElement.dataset.theme`, and dispatches `koko:themechange`
+ * Persists user preference under `localStorage["site-theme"]`, applies
+ * `document.documentElement.dataset.theme`, and dispatches `site:themechange`
  * on `window` with `{ detail: { theme } }`.
  */
 
 /** @brief Storage key used in localStorage. */
-export const THEME_STORAGE_KEY = "kokoos-theme";
+export const THEME_STORAGE_KEY = "site-theme";
 
 /** @brief Supported theme identifiers. */
 export const THEMES = Object.freeze({
@@ -75,7 +75,7 @@ export function setTheme(nextTheme, options = {}) {
 
   if (notify) {
     window.dispatchEvent(
-      new CustomEvent("koko:themechange", {
+      new CustomEvent("site:themechange", {
         detail: { theme },
       }),
     );
@@ -138,11 +138,11 @@ export function initThemeToggle(buttonEl) {
   };
 
   buttonEl.addEventListener("click", handleClick);
-  window.addEventListener("koko:themechange", handleThemeChange);
+  window.addEventListener("site:themechange", handleThemeChange);
 
   return () => {
     buttonEl.removeEventListener("click", handleClick);
-    window.removeEventListener("koko:themechange", handleThemeChange);
+    window.removeEventListener("site:themechange", handleThemeChange);
   };
 }
 

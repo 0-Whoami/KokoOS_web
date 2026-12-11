@@ -43,12 +43,12 @@
   --status-warn: #fbbf24;
 
   /* Brand Assets (Mascot & Wordmark) */
-  --koko-fill: #ffffff;
-  --koko-skin: #efd1ff;
-  --koko-deep: #000840;
-  --koko-shade: #000840;
-  --koko-shade-opacity: 0.22;
-  --wordmark-koko: #d7eeff;
+  --mascot-fill: #ffffff;
+  --mascot-skin: #efd1ff;
+  --mascot-deep: #000840;
+  --mascot-shade: #000840;
+  --mascot-shade-opacity: 0.22;
+  --wordmark-primary: #d7eeff;
   --wordmark-os: #fffffe;
 
   /* Elevation & Glass */
@@ -93,12 +93,12 @@
   --status-warn: #d97706;
 
   /* Brand Assets (Mascot & Wordmark) */
-  --koko-fill: #ffffff;
-  --koko-skin: #efd1ff;
-  --koko-deep: #000840;
-  --koko-shade: #000840;
-  --koko-shade-opacity: 0.28;
-  --wordmark-koko: #1d4ed8;
+  --mascot-fill: #ffffff;
+  --mascot-skin: #efd1ff;
+  --mascot-deep: #000840;
+  --mascot-shade: #000840;
+  --mascot-shade-opacity: 0.28;
+  --wordmark-primary: #1d4ed8;
   --wordmark-os: #000840;
 
   /* Elevation & Glass */

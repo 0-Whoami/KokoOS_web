@@ -15,7 +15,7 @@
     <script>
       try {
         document.documentElement.dataset.theme =
-          localStorage.getItem("kokoos-theme") === "blueprint"
+          localStorage.getItem("site-theme") === "blueprint"
             ? "blueprint"
             : "obsidian";
       } catch (err) {
@@ -215,7 +215,7 @@
           <button
             type="button"
             class="scene-0__mascot"
-            id="koko-mascot"
+            id="hero-mascot"
             aria-label="Tap Koko to send an optical ripple"
             data-optical
           >

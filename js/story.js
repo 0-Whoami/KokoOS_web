@@ -408,7 +408,7 @@ function initInertiaCamera(physicsCore) {
  */
 function initScene0Awaken(physicsCore, canvasEl) {
   const sceneEl = document.getElementById("scene-0");
-  const mascotEl = document.getElementById("koko-mascot");
+  const mascotEl = document.getElementById("hero-mascot");
   const hintEl = document.getElementById("scene-0-hint");
   if (!sceneEl) {
     return;
